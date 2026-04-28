@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Bhutan Web GIS Map</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet-measure/2.3.0/leaflet-measure.css" integrity="sha512-/2XvYjeygoc0VuFqJ2/2SfxQF0E6n8g9w5GNq+GBkzH1KLfzPwF6AIqVmv+H2cDq9IHdKOCURL36mUG78pDq4A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <style>
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-measure/2.3.0/leaflet-measure.min.js" integrity="sha512-bEr6AnP5DMzMP9V+WKr9QrNE5cCEqdV9V6kjb1hHGVtTq7aTEPwzWcR9YmXH11wOx6cqzLHOQZ0YEkPwZjN1tw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<script>
+
+// =========================
+// 1. CREATE MAP
+// =========================
+const map = L.map("map").setView([27.5, 90.4], 8);
+
+
+// =========================
+// 2. BASEMAP
+// =========================
+const osm = L.tileLayer(
+  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  {
+    attribution: "© OpenStreetMap contributors",
+    maxZoom: 19
+  }
+).addTo(map);
+
+
+// =========================
+// 3. LAYERS
+// =========================
+const dzongkhagLayer = L.layerGroup().addTo(map);
+const educationLayer = L.layerGroup();
+const healthLayer = L.layerGroup();
+
+
+// =========================
+// 4. ZOOM FUNCTION
+// =========================
+function zoomToBhutan() {
+  map.setView([27.5, 90.4], 8);
+}
+
+
+// =========================
+// 5. DZONGKHAG DATA
+// =========================
+fetch("../Data/bhutan_dzong_web.geojson")
+  .then(res => res.json())
+  .then(data => {
+
+    const dzongLayer = L.geoJSON(data, {
+      style: {
+        color: "#333",
+        weight: 1.2,
+        fillColor: "#f39c12",
+        fillOpacity: 0.4
+      },
+
+      onEachFeature: (feature, layer) => {
+
+        const props = feature.properties;
+
+        // Get name (handles different possible field names)
+        const name = props.name || props.NAME || props.dzongkhag || props.Dzongkhag || "Unknown";
+
+        // Get area (handles different field names)
+        const area = props.area || props.AREA || props.area_km2 || props.AREA_KM2 || "N/A";
+
+        layer.bindPopup(`
+          <div style="font-size:14px;">
+            <h4>${name}</h4>
+            <b>Area:</b> ${area} sq.km
+          </div>
+        `);
+      }
+    });
+
+    dzongLayer.addTo(dzongkhagLayer);
+    map.fitBounds(dzongLayer.getBounds());
+  })
+  .catch(err => console.error("Error loading dzongkhag:", err));
+
+
+
+      
+
+
+// =========================
+// 6. EDUCATION DATA
+// =========================
+fetch("../Data/bhutan_education_center.geojson")
+  .then(res => res.json())
+  .then(data => {
+
+    const eduLayer = L.geoJSON(data, {
+      pointToLayer: (feature, latlng) =>
+        L.circleMarker(latlng, {
+          radius: 6,
+          color: "#1f78b4",
+          fillColor: "#3498db",
+          fillOpacity: 0.9
+        }),
+
+      onEachFeature: (feature, layer) => {
+
+        const props = feature.properties;
+
+        const name = props.name || props.NAME || props.school || props.SCHOOL || "Unknown School";
+        const dzongkhag = props.dzongkhag || props.DZONGKHAG || "Unknown";
+        const type = props.type || props.TYPE || "Education Center";
+
+        layer.bindPopup(`
+          <div style="font-size:13px;">
+            🎓 <b>${name}</b><br>
+            <b>Type:</b> ${type}<br>
+            <b>Dzongkhag:</b> ${dzongkhag}
+          </div>
+        `);
+      }
+    });
+
+    eduLayer.addTo(educationLayer);
+
+  })
+  .catch(err => console.error("Education load error:", err));
+
+
+// =========================
+// 7. HEALTH DATA
+// =========================
+fetch("../Data/bhutan_health_center.geojson")
+  .then(res => res.json())
+  .then(data => {
+
+    const healthLyr = L.geoJSON(data, {
+      pointToLayer: (feature, latlng) =>
+        L.circleMarker(latlng, {
+          radius: 6,
+          color: "#c0392b",
+          fillColor: "#e74c3c",
+          fillOpacity: 0.9
+        }),
+
+      onEachFeature: (feature, layer) => {
+
+        const props = feature.properties;
+
+        const name = props.name || props.NAME || props.hospital || props.HOSPITAL || "Unknown Health Center";
+        const dzongkhag = props.dzongkhag || props.DZONGKHAG || "Unknown";
+        const type = props.type || props.TYPE || "Health Center";
+
+        layer.bindPopup(`
+          <div style="font-size:13px;">
+            🏥 <b>${name}</b><br>
+            <b>Type:</b> ${type}<br>
+            <b>Dzongkhag:</b> ${dzongkhag}
+          </div>
+        `);
+      }
+    });
+
+    healthLyr.addTo(healthLayer);
+
+  })
+  .catch(err => console.error("Health load error:", err));
+
+
+// =========================
+// 8. LAYER CONTROL
+// =========================
+const baseMaps = {
+  "OpenStreetMap": osm
+};
+
+const overlayMaps = {
+  "Dzongkhag Boundary": dzongkhagLayer,
+  "Education Centers": educationLayer,
+  "Health Centers": healthLayer
+};
+
+L.control.layers(baseMaps, overlayMaps, {
+  collapsed: false
+}).addTo(map);
+
+// =========================
+// 9. MEASUREMENT CONTROL
+// =========================
+const measureControl = new L.Control.Measure({
+  position: 'topright',
+  primaryLengthUnit: 'meters',
+  secondaryLengthUnit: 'kilometers',
+  primaryAreaUnit: 'sqmeters',
+  secondaryAreaUnit: 'hectares',
+  activeColor: '#e74c3c',
+  completedColor: '#2ecc71',
+  captureZIndex: 1000
+});
+measureControl.addTo(map);
+
+</script>
+
+</body>
+</html>
